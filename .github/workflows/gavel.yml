@@ -32,7 +32,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -44,7 +44,7 @@ jobs:
           restore-keys: |
             go-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -57,10 +57,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: make envtest
-      - uses: flanksource/gavel@43a9189b99e71ed928f418e01cd34aa797c2c0e0 # main
+      - uses: flanksource/gavel@b23a955b382e4237915be28de57ed44ecfeb0df5 # v0.0.288
         with:
           args: test --ignore tests/e2e --ignore bench
-          version: latest
+          version: v0.0.288
+          checks: "false"
           comment: "true"
           comment-header: gavel
           fail-on-error: "true"
