@@ -19,7 +19,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -31,7 +31,7 @@ jobs:
           restore-keys: |
             go-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -47,7 +47,7 @@ jobs:
         run: make gotest
 
   test-playwright:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # the newest that Playwright 1.52 supports
     timeout-minutes: 20
     steps:
       - name: Checkout code
@@ -56,7 +56,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version-file: go.mod
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -68,7 +68,7 @@ jobs:
           restore-keys: |
             go-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -118,7 +118,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -130,7 +130,7 @@ jobs:
           restore-keys: |
             go-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -143,7 +143,6 @@ jobs:
           make ginkgo
           ginkgo -r tests/e2e/
         env:
-          DUTY_DB_DISABLE_RLS: "true"
           LOKI_URL: http://localhost:3100
           OPENSEARCH_URL: http://localhost:9200
 
@@ -157,7 +156,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -171,7 +170,7 @@ jobs:
       - name: Install Rust
         uses: actions-rust-lang/setup-rust-toolchain@2b1f5e9b395427c92ee4e3331786ca3c37afe2d7 # v1
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -192,7 +191,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -216,7 +215,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -228,7 +227,7 @@ jobs:
           restore-keys: |
             go-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             bun
@@ -263,7 +262,7 @@ jobs:
         id: go
         uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v5
         with:
-          go-version: 1.26.x
+          go-version: 1.27.x
           cache: false
       - name: Cache Go modules and build outputs
         uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v4
@@ -277,7 +276,7 @@ jobs:
       - name: Setup kubernetes cluster
         uses: container-tools/kind-action@0ad70e2299366b0e1552c7240f4e4567148f723e # v2
       - name: Install deps
-        uses: flanksource/deps@f04324f706a671af0fd0b1d7f9a708c9ec1643f4 # v1.0.28
+        uses: flanksource/deps@eee768ba71c0c670b9d945b806f23f24c1e43d55 # v1.0.74
         with:
           tools: |
             etcd@v3.5.23

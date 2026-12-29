@@ -33,7 +33,7 @@ RUN cargo build --release --target "$(cat /rust-target)" && \
     mkdir -p target/release && \
     cp "target/$(cat /rust-target)/release/libdiffgen.a" target/release/libdiffgen.a
 
-FROM --platform=$BUILDPLATFORM golang:1.26-bookworm@sha256:4f4ab2c90005e7e63cb631f0b4427f05422f241622ee3ec4727cc5febbf83e34 AS builder-base
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS builder-base
 WORKDIR /app
 
 COPY go.mod /app/go.mod
