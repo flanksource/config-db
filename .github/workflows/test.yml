@@ -47,7 +47,7 @@ jobs:
         run: make gotest
 
   test-playwright:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # the newest that Playwright 1.52 supports
     timeout-minutes: 20
     steps:
       - name: Checkout code
