@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/flanksource/commons/collections"
-	"github.com/flanksource/commons/hash"
 	"github.com/google/uuid"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,11 +29,8 @@ func drainQueue(q *collections.Queue[*QueueItem]) []string {
 	return result
 }
 
-func newQueue(name string) *collections.Queue[*QueueItem] {
+func newQueue() *collections.Queue[*QueueItem] {
 	q, err := collections.NewQueue(collections.QueueOpts[*QueueItem]{
-		Metrics: collections.MetricsOpts[*QueueItem]{
-			Name: fmt.Sprintf("m_%s", hash.Sha256Hex(name)[:10]),
-		},
 		Comparator: pqComparator,
 		Equals:     queueItemIsEqual,
 		Dedupe:     true,
@@ -52,7 +48,7 @@ var _ = Describe("PqComparator", func() {
 
 	DescribeTable("priority ordering",
 		func(items []QueueItem, expected []string) {
-			q := newQueue(CurrentSpecReport().FullText())
+			q := newQueue()
 			for i := range items {
 				q.Enqueue(&items[i])
 			}
@@ -110,28 +106,28 @@ var _ = Describe("PqComparator", func() {
 	)
 
 	It("same operation and kind should compare by timestamp - earlier first", func() {
-		q := newQueue("timestamp-ordering")
+		q := newQueue()
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructured("Pod", "a", now.Add(-1*time.Hour))})
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructured("Pod", "b", now)})
 		Expect(drainQueue(q)).To(Equal([]string{"a", "b"}))
 	})
 
 	It("events with managed fields should order by managed field time", func() {
-		q := newQueue("events-managed-fields")
+		q := newQueue()
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredEvent("Event", "a", now.Add(-2*time.Hour), now.Add(time.Hour))})
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredEvent("Event", "b", now.Add(-time.Hour), now.Add(time.Minute))})
 		Expect(drainQueue(q)).To(Equal([]string{"b", "a"}))
 	})
 
 	It("identical objects of unknown kind with owner reference", func() {
-		q := newQueue("owner-ref")
+		q := newQueue()
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredWithOwnerRef("Custom", "a", now, metav1.OwnerReference{Name: "http-canary", Kind: "Canary"})})
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructured("Custom", "b", now)})
 		Expect(drainQueue(q)).To(Equal([]string{"a", "b"}))
 	})
 
 	It("same objects should dedupe to highest resource version", func() {
-		q := newQueue("same-objects")
+		q := newQueue()
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredWithResourceVersion("Pod", "a", "2c6a2f24-0199-435d-83a6-bd3f6d18d06d", "3", now.Add(-1*time.Hour))})
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredWithResourceVersion("Pod", "a", "2c6a2f24-0199-435d-83a6-bd3f6d18d06d", "1", now.Add(-1*time.Hour))})
 		q.Enqueue(&QueueItem{Operation: QueueItemOperationAdd, Obj: getUnstructuredWithResourceVersion("Pod", "a", "2c6a2f24-0199-435d-83a6-bd3f6d18d06d", "2", now.Add(-1*time.Hour))})

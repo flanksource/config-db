@@ -143,7 +143,6 @@ jobs:
           make ginkgo
           ginkgo -r tests/e2e/
         env:
-          DUTY_DB_DISABLE_RLS: "true"
           LOKI_URL: http://localhost:3100
           OPENSEARCH_URL: http://localhost:9200
 

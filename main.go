@@ -5,10 +5,15 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/flanksource/clicky/formatters/excel"
+	"github.com/flanksource/clicky/formatters/pdf"
 	"github.com/flanksource/config-db/cmd"
 )
 
 func main() {
+	pdf.Use()
+	excel.Use()
+
 	if err := cmd.Root.ExecuteContext(newCancelableContext()); err != nil {
 		os.Exit(1)
 	}

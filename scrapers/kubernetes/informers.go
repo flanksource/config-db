@@ -262,12 +262,7 @@ func (t *SharedInformerManager) getOrCreate(ctx api.ScrapeContext, watchResource
 	}
 
 	queue, err := collections.NewQueue(collections.QueueOpts[*QueueItem]{
-		Metrics: collections.MetricsOpts[*QueueItem]{
-			Name: "shared_informer",
-			Labels: map[string]any{
-				"scraper_id": ctx.ScraperID(),
-			},
-		},
+		Metrics:    queueMetrics{scraperID: ctx.ScraperID()},
 		Comparator: pqComparator,
 		Equals:     queueItemIsEqual,
 		Dedupe:     true,
