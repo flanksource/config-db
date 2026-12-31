@@ -85,10 +85,19 @@ func isNotFound(err error) bool {
 	return errors.As(err, &errResp) && errResp.Response != nil && errResp.Response.StatusCode == gohttp.StatusNotFound
 }
 
+// nextAlertPage points the options at the page after resp, and reports whether there is one.
+// GitHub links the next page of alerts by an "after" cursor or by a page number, depending on the
+// endpoint. It ignores "first" and "cursor" here, and then answers with its default of 30 alerts.
+func nextAlertPage(resp *github.Response, page *github.ListOptions, cursor *github.ListCursorOptions) bool {
+	cursor.After = resp.After
+	page.Page = resp.NextPage
+	return resp.After != "" || resp.NextPage != 0
+}
+
 func (c *GitHubClient) GetDependabotAlerts(ctx context.Context, opts AlertListOptions) ([]*github.DependabotAlert, error) {
 	var allAlerts []*github.DependabotAlert
 	reqOpts := &github.ListAlertsOptions{
-		ListCursorOptions: github.ListCursorOptions{First: opts.PerPage},
+		ListOptions: github.ListOptions{PerPage: opts.PerPage},
 	}
 	if opts.State != "" {
 		reqOpts.State = &opts.State
@@ -105,10 +114,9 @@ func (c *GitHubClient) GetDependabotAlerts(ctx context.Context, opts AlertListOp
 			return nil, fmt.Errorf("failed to fetch Dependabot alerts: %w", err)
 		}
 		allAlerts = append(allAlerts, alerts...)
-		if resp.Cursor == "" {
+		if !nextAlertPage(resp, &reqOpts.ListOptions, &reqOpts.ListCursorOptions) {
 			break
 		}
-		reqOpts.ListCursorOptions.Cursor = resp.Cursor
 	}
 	return allAlerts, nil
 }
@@ -116,8 +124,8 @@ func (c *GitHubClient) GetDependabotAlerts(ctx context.Context, opts AlertListOp
 func (c *GitHubClient) GetCodeScanningAlerts(ctx context.Context, opts AlertListOptions) ([]*github.Alert, error) {
 	var allAlerts []*github.Alert
 	reqOpts := &github.AlertListOptions{
-		State:             opts.State,
-		ListCursorOptions: github.ListCursorOptions{First: opts.PerPage},
+		State:       opts.State,
+		ListOptions: github.ListOptions{PerPage: opts.PerPage},
 	}
 	if opts.Severity != "" {
 		reqOpts.Severity = opts.Severity
@@ -131,10 +139,9 @@ func (c *GitHubClient) GetCodeScanningAlerts(ctx context.Context, opts AlertList
 			return nil, fmt.Errorf("failed to fetch code scanning alerts: %w", err)
 		}
 		allAlerts = append(allAlerts, alerts...)
-		if resp.Cursor == "" {
+		if !nextAlertPage(resp, &reqOpts.ListOptions, &reqOpts.ListCursorOptions) {
 			break
 		}
-		reqOpts.ListCursorOptions.Cursor = resp.Cursor
 	}
 	return allAlerts, nil
 }
@@ -176,8 +183,8 @@ func forbiddenMessage(err error) (string, bool) {
 func (c *GitHubClient) GetSecretScanningAlerts(ctx context.Context, opts AlertListOptions) ([]*github.SecretScanningAlert, error) {
 	var allAlerts []*github.SecretScanningAlert
 	reqOpts := &github.SecretScanningAlertListOptions{
-		State:             opts.State,
-		ListCursorOptions: github.ListCursorOptions{First: opts.PerPage},
+		State:       opts.State,
+		ListOptions: github.ListOptions{PerPage: opts.PerPage},
 	}
 	for {
 		alerts, resp, err := c.Client.SecretScanning.ListAlertsForRepo(ctx, c.owner, c.repo, reqOpts)
@@ -188,10 +195,9 @@ func (c *GitHubClient) GetSecretScanningAlerts(ctx context.Context, opts AlertLi
 			return nil, fmt.Errorf("failed to fetch secret scanning alerts: %w", err)
 		}
 		allAlerts = append(allAlerts, alerts...)
-		if resp.Cursor == "" {
+		if !nextAlertPage(resp, &reqOpts.ListOptions, &reqOpts.ListCursorOptions) {
 			break
 		}
-		reqOpts.ListCursorOptions.Cursor = resp.Cursor
 	}
 	return allAlerts, nil
 }

@@ -13,12 +13,12 @@ func doctorGitHubRepositorySecurity(
 	resource string,
 	repository *gogithub.Repository,
 ) v1.DoctorResults {
-	listOptions := gogithub.ListCursorOptions{First: 1}
+	listOptions := gogithub.ListOptions{PerPage: 1}
 	_, response, err := client.Dependabot.ListRepoAlerts(
 		ctx,
 		client.owner,
 		client.repo,
-		&gogithub.ListAlertsOptions{ListCursorOptions: listOptions},
+		&gogithub.ListAlertsOptions{ListOptions: listOptions},
 	)
 	results := v1.DoctorResults{githubDoctorResult(githubDoctorCheck{
 		config:        configName,
@@ -31,7 +31,7 @@ func doctorGitHubRepositorySecurity(
 		ctx,
 		client.owner,
 		client.repo,
-		&gogithub.AlertListOptions{ListCursorOptions: listOptions},
+		&gogithub.AlertListOptions{ListOptions: listOptions},
 	)
 	results = append(results, githubDoctorResult(githubDoctorCheck{
 		config:        configName,
@@ -56,7 +56,7 @@ func doctorGitHubRepositorySecurity(
 		ctx,
 		client.owner,
 		client.repo,
-		&gogithub.SecretScanningAlertListOptions{ListCursorOptions: listOptions},
+		&gogithub.SecretScanningAlertListOptions{ListOptions: listOptions},
 	)
 	return append(results, githubDoctorResult(githubDoctorCheck{
 		config:        configName,
