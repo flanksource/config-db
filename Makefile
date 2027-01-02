@@ -109,11 +109,11 @@ endef
 gotest: ginkgo
 	$(validate-envtest-assets) \
 	KUBEBUILDER_ASSETS="$$ASSETS" \
-		ginkgo -r -v --skip-package=tests/e2e,tests/clickhouse_e2e ./...
+		ginkgo --compilers=2 -r -v --skip-package=tests/e2e,tests/clickhouse_e2e ./...
 
 .PHONY: test-fast
 test-fast: ginkgo
-		ginkgo --tags slim --nodes=4 --label-filter "!slow" -r -v --skip-package=tests/e2e,tests/clickhouse_e2e ./...
+		ginkgo --compilers=2 --tags slim --nodes=4 --label-filter "!slow" -r -v --skip-package=tests/e2e,tests/clickhouse_e2e ./...
 
 .PHONY: bench
 bench:
