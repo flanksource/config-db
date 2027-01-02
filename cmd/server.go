@@ -29,6 +29,7 @@ import (
 	"github.com/flanksource/config-db/db"
 	"github.com/flanksource/config-db/jobs"
 	"github.com/flanksource/config-db/scrapers"
+	"github.com/flanksource/config-db/scrapers/external"
 	"github.com/flanksource/config-db/utils"
 )
 
@@ -169,6 +170,11 @@ func tableUpdatesHandler(ctx dutyContext.Context, ready chan<- struct{}) {
 func registerJobs(ctx dutyContext.Context, configFiles []string) {
 	go startScraperCron(ctx, configFiles)
 	shutdown.AddHook(scrapers.Stop)
+	shutdown.AddHook(func() {
+		if err := external.Stop(); err != nil {
+			logger.Errorf("failed to stop the external scrapers: %v", err)
+		}
+	})
 
 	go jobs.ScheduleJobs(ctx)
 	shutdown.AddHook(jobs.Stop)

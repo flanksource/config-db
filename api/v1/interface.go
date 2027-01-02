@@ -1303,6 +1303,10 @@ type ScrapeResult struct {
 
 	RateLimitResetAt *time.Time `json:"-"`
 
+	// Partial says that the scrape did not read all it should have, so that access
+	// and group memberships that are not in its results were not taken away.
+	Partial bool `json:"-"`
+
 	// For storing struct as map[string]any
 	_map map[string]any `json:"-"`
 

@@ -68,13 +68,15 @@ RUN --mount=type=cache,id=config-db-go-${TARGETARCH},target=/root/.cache/go-buil
     arm64) export CC=aarch64-linux-gnu-gcc ;; \
     esac; \
     fi && \
-    CGO_ENABLED=1 GOOS=linux GOARCH="$TARGETARCH" make build-prod
+    CGO_ENABLED=1 GOOS=linux GOARCH="$TARGETARCH" make build-prod && \
+    GOOS=linux GOARCH="$TARGETARCH" make plugins
 
 FROM flanksource/base-image:0.8.1@sha256:f5f0945741678d7702eb13da393102dbdd10a19fb20b6e06a7efe241d5395173
 
 WORKDIR /app
 
 COPY --from=builder /app/.bin/config-db /app
+COPY --from=builder /app/.bin/plugins /app/plugins
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
 
@@ -85,6 +87,8 @@ RUN mkdir -p /opt/database && \
 
 
 USER catalog:catalog
+
+ENV CONFIG_PLUGINS_DIR=/app/plugins
 
 RUN /app/config-db go-offline
 ENTRYPOINT ["/app/config-db"]

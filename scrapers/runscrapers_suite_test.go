@@ -22,6 +22,7 @@ import (
 )
 
 func TestRunScrapers(t *testing.T) {
+	serveIfPlugin()
 	RegisterFailHandler(Fail)
 	RunSpecs(t, "Scrapers Suite")
 }

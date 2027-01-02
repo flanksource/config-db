@@ -1,0 +1,30 @@
+# Needs the config-cloudflare plugin: make plugins, then run with
+# CONFIG_PLUGINS_DIR="$PWD/.bin/plugins"
+apiVersion: configs.flanksource.com/v1
+kind: ScrapeConfig
+metadata:
+  name: cloudflare
+spec:
+  schedule: "@every 1h"
+  external:
+    - scraper: cloudflare
+      config:
+        # A connection that a connection plugin answers, or that config-db stores
+        # as connection://<namespace>/<name>
+        token: connection://cloudflare/prod
+        # or from a secret:
+        #token:
+        #  valueFrom:
+        #    secretKeyRef:
+        #      name: cloudflare
+        #      key: token
+
+        # Every account and zone that the token can see, unless they are named
+        #accounts: [Acme]
+        #zones: ["*.example.com", example.com]
+
+        # Everything, unless it is narrowed
+        #include: [zones, platform, access, audit, waf]
+        auditLog:
+          # How far back the first scrape reads
+          since: 7d

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["token"],
+  "properties": {
+    "token": {
+      "description": "An API token with read permissions: an EnvVar, or a string such as connection://cloudflare/prod",
+      "type": ["string", "object"]
+    },
+    "accounts": {
+      "description": "Names or IDs of the accounts to scrape, with * for any text. Empty is every account that the token can see",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "zones": {
+      "description": "Names or IDs of the zones to scrape, with * for any text. Empty is every zone",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "include": {
+      "description": "What to scrape. Empty is everything",
+      "type": "array",
+      "items": { "enum": ["zones", "platform", "access", "audit", "waf"] }
+    },
+    "auditLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "description": "How far back the first scrape reads the audit log, such as 7d",
+          "type": "string",
+          "default": "7d"
+        }
+      }
+    },
+    "endpoint": {
+      "description": "The address of the API, when it is not https://api.cloudflare.com/client/v4",
+      "type": "string"
+    }
+  }
+}

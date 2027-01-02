@@ -624,6 +624,12 @@ func saveResults(ctx api.ScrapeContext, results []v1.ScrapeResult) (v1.ScrapeSum
 		return summary, nil
 	}
 
+	// What partial results leave out may not have been read. So they only add to the
+	// relationships, access and memberships there are, as an incremental scrape does.
+	if slices.ContainsFunc(results, func(r v1.ScrapeResult) bool { return r.Partial }) {
+		ctx = ctx.AsIncrementalScrape()
+	}
+
 	scraperID := ctx.ScrapeConfig().GetPersistedID()
 
 	extractResult, err := extractConfigsAndChangesFromResults(ctx, results)
