@@ -16,6 +16,7 @@ import (
 	"github.com/flanksource/config-db/api"
 	v1 "github.com/flanksource/config-db/api/v1"
 	"github.com/flanksource/config-db/db"
+	"github.com/flanksource/config-db/scrapers/external"
 	"github.com/flanksource/config-db/scrapers/extract"
 	"github.com/flanksource/config-db/scrapers/processors"
 )
@@ -194,6 +195,7 @@ func RunScraper(ctx api.ScrapeContext, opts ...RunScraperOption) (*ScrapeOutput,
 	if err != nil {
 		return nil, fmt.Errorf("failed to save results: %w", err)
 	}
+	external.Saved(ctx.ScraperID())
 
 	if err := UpdateStaleConfigItems(ctx, results); err != nil {
 		return nil, fmt.Errorf("failed to update stale config items: %w", err)

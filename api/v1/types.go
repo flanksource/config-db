@@ -22,6 +22,7 @@ var AllScraperConfigs = map[string]any{
 	"azure":          Azure{},
 	"azuredevops":    AzureDevops{},
 	"exec":           Exec{},
+	"external":       External{},
 	"file":           File{},
 	"gcp":            GCP{},
 	"github":         GitHub{},
@@ -103,6 +104,7 @@ type ScraperSpec struct {
 	PubSub         []PubSub         `json:"pubsub,omitempty" yaml:"pubsub,omitempty"`
 	Exec           []Exec           `json:"exec,omitempty" yaml:"exec,omitempty"`
 	Playwright     []Playwright     `json:"playwright,omitempty" yaml:"playwright,omitempty"`
+	External       []External       `json:"external,omitempty" yaml:"external,omitempty"`
 	System         bool             `json:"system,omitempty" yaml:"system,omitempty"`
 
 	// CRDSync when set to true, will create (or update) the corresponding database record
@@ -204,6 +206,10 @@ func (c ScraperSpec) ApplyPlugin(plugins []ScrapePluginSpec) ScraperSpec {
 
 	for i := range spec.Exec {
 		spec.Exec[i].BaseScraper = spec.Exec[i].BaseScraper.ApplyPlugins(plugins...)
+	}
+
+	for i := range spec.External {
+		spec.External[i].BaseScraper = spec.External[i].BaseScraper.ApplyPlugins(plugins...)
 	}
 
 	for i := range spec.Playwright {

@@ -149,6 +149,9 @@ func (t *ScrapeConfig) Type() string {
 	if len(t.Spec.Playwright) != 0 {
 		return "playwright"
 	}
+	if len(t.Spec.External) != 0 {
+		return "external"
+	}
 	return ""
 }
 
@@ -158,7 +161,7 @@ func (t *ScrapeConfig) Type() string {
 // Example: file scraper, SQL scraper, ...
 func (t *ScrapeConfig) IsCustom() bool {
 	return len(t.Spec.AWS) == 0 && len(t.Spec.Kubernetes) == 0 && len(t.Spec.KubernetesFile) == 0 &&
-		len(t.Spec.Azure) == 0 && len(t.Spec.AzureDevops) == 0
+		len(t.Spec.Azure) == 0 && len(t.Spec.AzureDevops) == 0 && len(t.Spec.External) == 0
 }
 
 func (t *ScrapeConfig) ToModel() (models.ConfigScraper, error) {

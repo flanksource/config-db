@@ -4,6 +4,7 @@ import (
 	"github.com/flanksource/config-db/api"
 	"github.com/flanksource/config-db/scrapers/clickhouse"
 	"github.com/flanksource/config-db/scrapers/exec"
+	"github.com/flanksource/config-db/scrapers/external"
 	"github.com/flanksource/config-db/scrapers/http"
 	"github.com/flanksource/config-db/scrapers/logs"
 	"github.com/flanksource/config-db/scrapers/playwright"
@@ -25,6 +26,7 @@ import (
 // All is the scrapers registry (non-cloud scrapers)
 var All = []api.Scraper{
 	exec.ExecScraper{},
+	external.Scraper{},
 	file.FileScraper{},
 	kubernetes.KubernetesScraper{},
 	kubernetes.KubernetesFileScraper{},

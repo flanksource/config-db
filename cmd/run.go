@@ -30,6 +30,7 @@ import (
 	"github.com/flanksource/config-db/cmd/scrapeui"
 	"github.com/flanksource/config-db/db"
 	"github.com/flanksource/config-db/scrapers"
+	"github.com/flanksource/config-db/scrapers/external"
 	"github.com/flanksource/duty"
 	dutyapi "github.com/flanksource/duty/api"
 	"github.com/flanksource/duty/context"
@@ -234,6 +235,10 @@ var Run = &cobra.Command{
 			if summary != nil {
 				lastSummary = summary
 			}
+		}
+
+		if err := external.Stop(); err != nil {
+			logger.Errorf("failed to stop the external scrapers: %v", err)
 		}
 
 		// Restore stderr-only logging before rendering
