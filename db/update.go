@@ -1925,24 +1925,11 @@ func extractConfigsAndChangesFromResults(ctx api.ScrapeContext, results []v1.Scr
 		return nil, fmt.Errorf("unable to set parents: %w", err)
 	}
 
-	if err := setConfigPaths(ctx, allConfigs); err != nil {
-		return nil, fmt.Errorf("unable to set config paths: %w", err)
+	if err := setParentsOfChildren(ctx, allConfigs); err != nil {
+		return nil, fmt.Errorf("unable to set parents of children: %w", err)
 	}
 
-	// run this after setting the config path. else whatever the parent is set here will be overwritten by it.
-	if err := setParentForChildren(ctx, allConfigs); err != nil {
-		return nil, fmt.Errorf("unable to set children: %w", err)
-	}
-
-	if ctx.IsIncrementalScrape() {
-		// This is to preserve the child-parent hard relationship
-		// when the child doesn't know about its parent.
-		for _, c := range allConfigs {
-			if parentID, ok := ParentCache.Get(c.ID); ok {
-				c.ParentID = lo.ToPtr(parentID.(string))
-			}
-		}
-	}
+	setConfigPaths(ctx, allConfigs)
 
 	// We sort the new config items such that parents are always first.
 	// This avoids foreign key constraint errors.
@@ -2038,7 +2025,10 @@ func setConfigProbableParents(ctx api.ScrapeContext, parentTypeToConfigMap map[c
 	return nil
 }
 
-func setParentForChildren(ctx api.ScrapeContext, allConfigs models.ConfigItems) error {
+// setParentsOfChildren makes a config that lists another as its child the most probable parent of that child.
+//
+// An incremental scrape may see only the child, so the parent is remembered until the next full scrape is due.
+func setParentsOfChildren(ctx api.ScrapeContext, allConfigs models.ConfigItems) error {
 	var cacheExpiry time.Duration
 
 	// Attempt to get a fixed interval from the schedule so we can set the appropriate cache expiry.
@@ -2049,12 +2039,8 @@ func setParentForChildren(ctx api.ScrapeContext, allConfigs models.ConfigItems) 
 		cacheExpiry = 2 * time.Hour
 	}
 
+	listedBy := make(map[string]string)
 	for _, ci := range allConfigs {
-		if len(ci.Children) == 0 {
-			// No action required
-			continue
-		}
-
 		for _, child := range ci.Children {
 			if child.ExternalID == "" || child.Type == "" {
 				continue
@@ -2068,11 +2054,22 @@ func setParentForChildren(ctx api.ScrapeContext, allConfigs models.ConfigItems) 
 				continue
 			}
 
-			childRef := allConfigs.GetByID(found.ID)
-			if childRef != nil {
+			if childRef := allConfigs.GetByID(found.ID); childRef != nil && childRef.ID != ci.ID {
 				ParentCache.Set(childRef.ID, ci.ID, cacheExpiry)
-				childRef.ParentID = &ci.ID
+				listedBy[childRef.ID] = ci.ID
 			}
+		}
+	}
+
+	for _, ci := range allConfigs {
+		parentID, ok := listedBy[ci.ID]
+		if !ok && ctx.IsIncrementalScrape() {
+			if cached, found := ParentCache.Get(ci.ID); found {
+				parentID, ok = cached.(string), true
+			}
+		}
+		if ok {
+			ci.ProbableParents = append([]string{parentID}, ci.ProbableParents...)
 		}
 	}
 
@@ -2107,13 +2104,9 @@ func getPath(ctx api.ScrapeContext, parentMap map[string]string, self string) (s
 	return strings.Join(paths, "."), true
 }
 
-func setConfigPaths(ctx api.ScrapeContext, allConfigs []*models.ConfigItem) error {
-	if ctx.ScrapeConfig().IsCustom() {
-		// TODO: handle full mode
-		// When full:true, we have some edge cases.
-		return nil
-	}
-
+// setConfigPaths sets the parent and path of every config that names a parent that exists.
+// One that names none keeps the parent and path it was saved with.
+func setConfigPaths(ctx api.ScrapeContext, allConfigs []*models.ConfigItem) {
 	// Sorting allConfigs on the length of ProbableParents
 	// is requred to correctly detect and fix cycles earlier
 	// using getPath
@@ -2151,7 +2144,6 @@ func setConfigPaths(ctx api.ScrapeContext, allConfigs []*models.ConfigItem) erro
 			ctx.Logger.Warnf("parent not found for config [%s]", config)
 		}
 	}
-	return nil
 }
 
 func linkArtifactsToChanges(ctx api.ScrapeContext, changes []*models.ConfigChange) {

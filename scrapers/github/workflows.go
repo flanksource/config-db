@@ -84,7 +84,12 @@ func (gh GithubActionsScraper) Scrape(ctx api.ScrapeContext) v1.ScrapeResults {
 				Tags: map[string]string{
 					"org": config.Owner,
 				},
-				Aliases:    []string{fmt.Sprintf("%s/%d", workflow.GetName(), workflow.GetID())},
+				Aliases: []string{fmt.Sprintf("%s/%d", workflow.GetName(), workflow.GetID())},
+				Parents: []v1.ConfigExternalKey{{
+					Type:       ConfigTypeRepository,
+					ExternalID: githubRepositoryExternalID(config.Owner, config.Repository),
+					ScraperID:  "all",
+				}},
 				CreatedAt:  lo.ToPtr(workflow.GetCreatedAt().Time),
 				Properties: workflowProperties(workflow),
 			}

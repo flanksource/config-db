@@ -424,6 +424,11 @@ func buildRepositoryResult(
 			repoConfig.Owner,
 			repoConfig.Repo,
 		))
+		result.Parents = []v1.ConfigExternalKey{{
+			Type:       ConfigTypeOrganization,
+			ExternalID: githubOrganizationExternalID(owner.GetLogin()),
+			ScraperID:  "all",
+		}}
 	}
 
 	return result.WithHealthStatus(healthStatus)
