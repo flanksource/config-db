@@ -529,4 +529,9 @@ ignore ./hack
 // replace github.com/flanksource/postq => ../postq
 // replace github.com/flanksource/is-healthy => ../is-healthy
 
+// WORKAROUND(unreleased-commons-db): cloud/cloudflare/inventory is not in a release yet, and a commit's own version sorts below what other modules require.
+// Correct fix: require the release that has it, and remove this.
+// Ref: https://github.com/flanksource/commons-db/pull/270
+replace github.com/flanksource/commons-db => github.com/flanksource/commons-db v0.1.72-0.20270102163843-dd6fb807a3f6
+
 replace github.com/glebarez/sqlite => github.com/clarkmcc/gorm-sqlite v0.0.0-20240426202654-00ed082c0311

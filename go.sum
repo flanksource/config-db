@@ -532,8 +532,8 @@ github.com/flanksource/clicky v1.21.143-0.20261230204655-d5644d7146dc h1:BoDL4Cg
 github.com/flanksource/clicky v1.21.143-0.20261230204655-d5644d7146dc/go.mod h1:nYP4eBXEr0a3RGQzqLC8QZJHx3bU98Kk72qHjbFPquA=
 github.com/flanksource/commons v1.67.3 h1:i7Fkjcm1gs153VuwisPKdzdWq6Jza+aWDzyUaNZPXxE=
 github.com/flanksource/commons v1.67.3/go.mod h1:4VgDi5b1qw6nTvpF9OQciwudvEpnQCa7HzHt6yasGgs=
-github.com/flanksource/commons-db v0.1.190 h1:QzOaP3jQhFZM8lBaO0/g3TclRY3m3SYS9w1rpCOyqAE=
-github.com/flanksource/commons-db v0.1.190/go.mod h1:/pn6LN3rX2SOMnmj3NgDKMzug1J4Drwo8x/sizy35pY=
+github.com/flanksource/commons-db v0.1.72-0.20270102163843-dd6fb807a3f6 h1:a8AB6eAXwvwgrqCgGIC3zU/EL9malURJhWQhzkoTcdw=
+github.com/flanksource/commons-db v0.1.72-0.20270102163843-dd6fb807a3f6/go.mod h1:/pn6LN3rX2SOMnmj3NgDKMzug1J4Drwo8x/sizy35pY=
 github.com/flanksource/commons-db/plugin v0.1.190 h1:aQwBn//S2a4qX5DSMZvtBQNHiKMfb0N3JkEPuMxjQ4A=
 github.com/flanksource/commons-db/plugin v0.1.190/go.mod h1:K8PiMQIGTNQQ4UAgZRlwLVc5fLNVzCnPFSNjFCv3uH0=
 github.com/flanksource/deps v1.0.53 h1:M7VMCb3V3Hnrzsdb+Y1XQSmxapov6e7iAS1EHwo94/4=
