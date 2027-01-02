@@ -40,6 +40,11 @@ const (
 	ModeEchoes = "echoes"
 	// ModeMisplaced does not declare the parents that its configs have.
 	ModeMisplaced = "misplaced"
+	// ModeLenient does not look at the keys of its config.
+	ModeLenient = "lenient"
+	// ModeStray has an analysis of a config that it does not send, and a change of
+	// one that it names by an alias.
+	ModeStray = "stray"
 )
 
 // Many is how many configs ModeMany has.
@@ -70,6 +75,9 @@ func (f Fake) Info() protocol.Info {
 
 func (f Fake) Scrape(ctx context.Context, request protocol.ScrapeRequest, emit protocol.Emit) (protocol.Result, error) {
 	config, err := protocol.DecodeConfig[fakeConfig](request)
+	if f.Mode == ModeLenient {
+		err = json.Unmarshal(request.Config, &config)
+	}
 	if err != nil {
 		return protocol.Result{}, err
 	}
@@ -121,6 +129,16 @@ func (f Fake) records(config fakeConfig, request protocol.ScrapeRequest) []proto
 		{Change: &protocol.Change{Config: database.Ref(), ID: "change-1", Type: "Restarted", Summary: "ann restarted it", Severity: "info", Source: "Fake",
 			CreatedBy: "ann@example.com", CreatedAt: time.Now().Add(-time.Hour).UTC().Truncate(time.Second), Details: map[string]any{"reason": "upgrade"}}},
 		{Analysis: &protocol.Analysis{Config: server.Ref(), ID: "finding-1", Analyzer: "fake", Type: "security", Severity: "high", Summary: "It is open", Status: "open"}},
+	}
+	if f.Mode == ModeStray {
+		for _, record := range records {
+			switch {
+			case record.Analysis != nil:
+				record.Analysis.Config.ID = "gone"
+			case record.Change != nil:
+				record.Change.Config.ID = database.Aliases[0]
+			}
+		}
 	}
 	if f.Mode == ModeMany {
 		for i := range Many {

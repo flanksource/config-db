@@ -99,12 +99,12 @@ func (a *accountScrape) bindings(bindings []inventory.Binding) []protocol.Relati
 }
 
 func (a *accountScrape) routes(ctx context.Context, zone inventory.Zone) error {
+	if !a.config.includes(includeZones) {
+		return nil // there is no zone to relate to
+	}
 	routes, err := a.api.WorkerRoutes(ctx, zone.ID)
 	if err != nil {
 		return a.failed("Worker routes of "+zone.Name, "Workers Routes Read", includePlatform, err)
-	}
-	if !a.config.includes(includeZones) {
-		return nil // there is no zone to relate to
 	}
 	seen := map[string]bool{}
 	for _, route := range routes {

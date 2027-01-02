@@ -55,11 +55,11 @@ Use Clicky output flags for machine-readable or alternate output:
 
 ### External scrapers
 
-An `external` scraper runs an executable named `config-<scraper>` from `CONFIG_PLUGINS_DIR` or `$PATH`. The Docker image has `config-cloudflare`; to build it locally:
+An `external` scraper runs an executable named `config-<scraper>` from `CONFIG_PLUGINS_DIR`, which takes absolute paths, or `$PATH`. The Docker image has `config-cloudflare`; to build it locally:
 
 ```bash
 make plugins
-CONFIG_PLUGINS_DIR=.bin/plugins ./.bin/config-db run fixtures/cloudflare.yaml
+CONFIG_PLUGINS_DIR="$PWD/.bin/plugins" ./.bin/config-db run fixtures/cloudflare.yaml
 ```
 
 A credential in its `config`, such as `token`, is an EnvVar or a string. `connection://cloudflare/prod` is answered by a `connection-cloudflare` plugin from `CONNECTION_PLUGINS_DIR` or `$PATH` when one is installed, and `connection://<namespace>/<name>` by a stored connection. config-db resolves it and gives the plugin only the value.

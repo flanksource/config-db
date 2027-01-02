@@ -294,6 +294,90 @@ var _ = Describe("the scraper", func() {
 		})).To(Equal([]string{"cat@example.com in Staff"}))
 	})
 
+	// sources are those of the access that a user or group has to a config.
+	sources := func(s scraped, who, config string) []string {
+		return s.lines(func(r protocol.Record) string {
+			if r.Access == nil || !strings.HasSuffix(r.Access.User+r.Access.Group, who) || r.Access.Config.ID != "cloudflare://"+config {
+				return ""
+			}
+			return r.Access.Source
+		})
+	}
+
+	It("does not take a token for a zone to be one for the account", func(ctx SpecContext) {
+		a := serve()
+		policy := func(resource string) string {
+			return `{"effect":"allow","permission_groups":[{"id":"dns-write","name":"DNS Write"}],"resources":{"` + resource + `":"*"}}`
+		}
+		zone := func(id string) string { return policy("com.cloudflare.api.account.zone." + id) }
+		a.answers["/accounts/acc/tokens"] = `[{"id":"some","name":"some","status":"active","policies":[` + zone("z9") + `,` + zone("z8") + `,` + zone("z1") + `]},
+			{"id":"every","name":"every","status":"active","policies":[` + zone("z9") + `,` + zone("*") + `]},
+			{"id":"bucket","name":"bucket","status":"active","policies":[` + policy("com.cloudflare.edge.r2.bucket.acc_default_files") + `]}]`
+		s, err := a.scrape(ctx, "", "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sources(s, "/token/some", "acc")).To(Equal([]string{"cloudflare-api-token: only zone z8, zone z9"}))
+		Expect(sources(s, "/token/some", "acc/zone/z1")).To(Equal([]string{"cloudflare-api-token"}))
+		Expect(sources(s, "/token/every", "acc")).To(Equal([]string{"cloudflare-api-token"}))
+		Expect(sources(s, "/token/bucket", "acc")).To(Equal([]string{"cloudflare-api-token: only edge.r2.bucket.acc_default_files"}))
+
+		s, err = a.scrape(ctx, `,"include":["access"]`, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(sources(s, "/token/some", "acc")).To(Equal([]string{"cloudflare-api-token: only zone example.com, zone z8, zone z9"}))
+	})
+
+	It("says when a policy lets in fewer than it seems to", func(ctx SpecContext) {
+		a := serve()
+		a.answers["/accounts/acc/access/apps/app/policies"] = `[
+			{"id":"p1","name":"required","decision":"allow","include":[{"everyone":{}},{"email":{"email":"eve@example.com"}}],"require":[{"email_domain":{"domain":"example.com"}}]},
+			{"id":"p2","name":"excluded","decision":"allow","include":[{"group":{"id":"ag"}},{"email":{"email":"fay@example.com"}}],"exclude":[{"email":{"email":"mal@example.com"}}]},
+			{"id":"p3","name":"open","decision":"allow","include":[{"email":{"email":"eve@example.com"}}]}]`
+		s, err := a.scrape(ctx, `,"include":["access"]`, "")
+		Expect(err).NotTo(HaveOccurred())
+		const policy = "cloudflare-access-policy: "
+		Expect(sources(s, "/everyone", "acc/access-app/app")).To(Equal([]string{policy + "required (with further conditions)"}))
+		Expect(sources(s, "/access-group/ag", "acc/access-app/app")).To(Equal([]string{policy + "excluded (with further conditions)"}))
+		Expect(sources(s, "fay@example.com", "acc/access-app/app")).To(Equal([]string{policy + "excluded"}))
+		Expect(sources(s, "eve@example.com", "acc/access-app/app")).To(Equal([]string{policy + "open"}), "config-db stores one, and that is the wider")
+	})
+
+	It("keeps where it got to in the audit log when it cannot read the accounts", func(ctx SpecContext) {
+		a := serve()
+		const cursor = `{"acc":"2027-01-01T00:00:00Z","gone":"2027-01-01T00:00:00Z"}`
+		s, err := a.scrape(ctx, `,"include":["zones"]`, cursor)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Cursor).To(MatchJSON(cursor))
+		a.refusals["/accounts"] = refusal{status: http.StatusForbidden}
+		s, err = a.scrape(ctx, "", cursor)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Errors).To(HaveLen(1))
+		Expect(s.Cursor).To(MatchJSON(cursor))
+	})
+
+	It("goes on after an audit entry that it cannot use", func(ctx SpecContext) {
+		a := serve()
+		a.answers["/accounts/acc/logs/audit"] = `[{"id":"untimed","action":{"type":"create"}},{"action":{"type":"create","time":"2027-01-01T10:00:00Z"}},{"id":"good","action":{"type":"create","time":"2027-01-01T10:00:00Z"}}]`
+		s, err := a.scrape(ctx, `,"include":["audit"]`, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(s.Errors).To(Equal([]protocol.ResourceError{
+			{Resource: `audit entry "untimed" of Acme`, Message: "it needs an ID and a time"},
+			{Resource: `audit entry "" of Acme`, Message: "it needs an ID and a time"},
+		}))
+		Expect(s.lines(func(r protocol.Record) string {
+			if r.Change == nil {
+				return ""
+			}
+			return r.Change.ID
+		})).To(Equal([]string{"good"}))
+		Expect(s.Cursor).NotTo(BeEmpty())
+	})
+
+	It("does not read routes without the zones that they relate to", func(ctx SpecContext) {
+		a := serve()
+		_, err := a.scrape(ctx, `,"include":["platform"]`, "")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(a.asked).NotTo(HaveKey("/zones/z1/workers/routes"))
+	})
+
 	It("reads the audit log, and goes on from there", func(ctx SpecContext) {
 		a := serve()
 		before := time.Now().UTC().Truncate(time.Second)

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 
 	"github.com/flanksource/commons-db/plugin"
 
@@ -43,15 +45,23 @@ func Check(ctx context.Context, options Options) error {
 	for _, failed := range scraped.Errors {
 		problems = append(problems, failed)
 	}
+	if until := scraped.RateLimitedUntil; until != nil {
+		problems = append(problems, fmt.Errorf("the scrape was cut short by a rate limit, until %s", until.Format(time.RFC3339)))
+	}
 	problems = append(problems, records(info, scraped.Records)...)
 	problems = append(problems, secrets(options.Credentials, scraped.Records)...)
 	return errors.Join(append(problems, registry.Close())...)
 }
 
 func unknownKey(ctx context.Context, registry *host.Registry, options Options) error {
-	request := protocol.ScrapeRequest{Source: "configtest", Config: json.RawMessage(`{"configtest-unknown":1}`), Credentials: options.Credentials}
-	if _, err := registry.Scrape(ctx, options.Binary.Type, request); err == nil {
+	const key = "configtest-unknown"
+	request := protocol.ScrapeRequest{Source: "configtest", Config: json.RawMessage(`{"` + key + `":1}`), Credentials: options.Credentials}
+	_, err := registry.Scrape(ctx, options.Binary.Type, request)
+	if err == nil {
 		return errors.New("scrape: a config with an unknown key is not refused")
+	}
+	if !strings.Contains(err.Error(), key) {
+		return fmt.Errorf("scrape: a config with an unknown key is refused, but not for that key: %w", err)
 	}
 	return nil
 }
@@ -72,6 +82,9 @@ func records(info protocol.Info, all []protocol.Record) []error {
 				problems = append(problems, fmt.Errorf("%s %s has the ID of another %s", ref.Type, ref.ID, other))
 			}
 			configs[ref], ids[ref.ID] = true, ref.Type
+			for _, alias := range record.Config.Aliases {
+				configs[protocol.Ref{Type: ref.Type, ID: alias}] = true
+			}
 			if _, ok := parents[ref.Type]; !ok {
 				problems = append(problems, fmt.Errorf("%s %s is of a type that initialize does not declare", ref.Type, ref.ID))
 			}
@@ -88,6 +101,11 @@ func records(info protocol.Info, all []protocol.Record) []error {
 			problems = append(problems, fmt.Errorf("%s names the %s %q, which was not sent", of, kind, alias))
 		}
 	}
+	sent := func(ref protocol.Ref, of string) {
+		if ref.Scraper == "" && !configs[ref] {
+			problems = append(problems, fmt.Errorf("%s names %s %q, which was not sent", of, ref.Type, ref.ID))
+		}
+	}
 	for _, record := range all {
 		switch {
 		case record.Config != nil:
@@ -95,9 +113,7 @@ func records(info protocol.Info, all []protocol.Record) []error {
 				if !slices.Contains(parents[record.Config.Type], parent.Type) {
 					problems = append(problems, fmt.Errorf("%s %s has a parent of the type %s, which initialize does not declare for it", record.Config.Type, record.Config.ID, parent.Type))
 				}
-				if parent.Scraper == "" && !configs[parent] {
-					problems = append(problems, fmt.Errorf("%s %s has the parent %s %s, which was not sent", record.Config.Type, record.Config.ID, parent.Type, parent.ID))
-				}
+				sent(parent, "a parent of "+record.Config.Type+" "+record.Config.ID)
 			}
 		case record.Membership != nil:
 			known(users, record.Membership.User, "user", "a membership")
@@ -107,6 +123,11 @@ func records(info protocol.Info, all []protocol.Record) []error {
 			known(users, record.Access.User, "user", of)
 			known(groups, record.Access.Group, "group", of)
 			known(roles, record.Access.Role, "role", of)
+			sent(record.Access.Config, "an access")
+		case record.Change != nil:
+			sent(record.Change.Config, "a change")
+		case record.Analysis != nil:
+			sent(record.Analysis.Config, "an analysis")
 		}
 	}
 	return problems

@@ -1,5 +1,5 @@
 # Needs the config-cloudflare plugin: make plugins, then run with
-# CONFIG_PLUGINS_DIR=.bin/plugins
+# CONFIG_PLUGINS_DIR="$PWD/.bin/plugins"
 apiVersion: configs.flanksource.com/v1
 kind: ScrapeConfig
 metadata:

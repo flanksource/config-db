@@ -15,6 +15,9 @@ const (
 	sourceToken  = "cloudflare-api-token"
 	sourcePolicy = "cloudflare-access-policy"
 
+	// conditional ends the source of access that a policy limits further.
+	conditional = " (with further conditions)"
+
 	allow = "allow"
 
 	resourceAccount = "com.cloudflare.api.account."
@@ -124,44 +127,74 @@ func (a *accountScrape) tokens(ctx context.Context) error {
 		if err := a.entity(alias, protocol.Record{User: &protocol.User{Aliases: []string{alias}, Name: token.Name, Type: "Cloudflare::APIToken", Tenant: a.account.ID, CreatedAt: token.IssuedOn}}); err != nil {
 			return err
 		}
-		for _, policy := range token.Policies {
-			if policy.Effect != allow {
-				continue
-			}
-			for _, config := range a.tokenTargets(policy) {
-				for _, permission := range policy.PermissionGroups {
-					role, err := a.role(permission.ID, permission.Name, "")
-					if err != nil {
-						return err
-					}
-					if err := a.emit(protocol.Record{Access: &protocol.Access{Config: config, User: alias, Role: role, Source: sourceToken}}); err != nil {
-						return err
-					}
-				}
-			}
+		if err := a.tokenAccess(alias, token); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// tokenTargets are the configs that a policy is for. One for every zone, or for
-// something that is not scraped, is for the account.
-func (a *accountScrape) tokenTargets(policy inventory.TokenPolicy) []protocol.Ref {
-	var targets []protocol.Ref
-	for resource := range policy.Resources {
-		target := a.accountRef()
-		if zone, ok := strings.CutPrefix(resource, resourceZone); ok && a.config.includes(includeZones) &&
-			slices.ContainsFunc(a.zones, func(z inventory.Zone) bool { return z.ID == zone }) {
-			target = protocol.Ref{Type: typeZone, ID: a.id("zone", zone)}
-		} else if other, ok := strings.CutPrefix(resource, resourceAccount); ok && !strings.Contains(other, ".") && other != "*" && other != a.account.ID {
-			continue // it is another account's
+// tokenAccess is what the policies of a token allow together. Access to a part of
+// the account that is not scraped is on the account, and the source names the part.
+func (a *accountScrape) tokenAccess(user string, token inventory.Token) error {
+	type grant struct {
+		config protocol.Ref
+		role   string
+	}
+	// The parts of a config that a grant is limited to; "" is the whole of it.
+	parts := map[grant][]string{}
+	for _, policy := range token.Policies {
+		if policy.Effect != allow {
+			continue
 		}
-		if !slices.Contains(targets, target) {
-			targets = append(targets, target)
+		for _, permission := range policy.PermissionGroups {
+			role, err := a.role(permission.ID, permission.Name, "")
+			if err != nil {
+				return err
+			}
+			for resource := range policy.Resources {
+				if config, part, ok := a.tokenTarget(resource); ok {
+					parts[grant{config, role}] = append(parts[grant{config, role}], part)
+				}
+			}
 		}
 	}
-	slices.SortFunc(targets, func(x, y protocol.Ref) int { return strings.Compare(x.ID, y.ID) })
-	return targets
+	for to, limits := range parts {
+		source := sourceToken
+		if !slices.Contains(limits, "") {
+			slices.Sort(limits)
+			source += ": only " + strings.Join(slices.Compact(limits), ", ")
+		}
+		if err := a.emit(protocol.Record{Access: &protocol.Access{Config: to.config, User: user, Role: to.role, Source: source}}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tokenTarget is the config that a resource of a policy is, or is a part of. It is
+// not ok when the resource is another account's.
+func (a *accountScrape) tokenTarget(resource string) (config protocol.Ref, part string, ok bool) {
+	if zone, ok := strings.CutPrefix(resource, resourceZone); ok {
+		if zone == "*" {
+			return a.accountRef(), "", true
+		}
+		for _, known := range a.zones {
+			if known.ID != zone {
+				continue
+			}
+			if a.config.includes(includeZones) {
+				return protocol.Ref{Type: typeZone, ID: a.id("zone", zone)}, "", true
+			}
+			zone = known.Name
+			break
+		}
+		return a.accountRef(), "zone " + zone, true
+	}
+	if account, ok := strings.CutPrefix(resource, resourceAccount); ok && !strings.Contains(account, ".") {
+		return a.accountRef(), "", account == "*" || account == a.account.ID
+	}
+	return a.accountRef(), strings.TrimPrefix(resource, "com.cloudflare."), true
 }
 
 func (a *accountScrape) applications(ctx context.Context) error {
@@ -196,32 +229,64 @@ func (a *accountScrape) applications(ctx context.Context) error {
 		if err := a.emit(protocol.Record{Config: &config}); err != nil {
 			return err
 		}
-		for _, policy := range policies {
-			if err := a.policyAccess(config.Ref(), policy); err != nil {
-				return err
+		if err := a.applicationAccess(config.Ref(), policies); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// applicationAccess is who the policies of an application let in. config-db stores
+// one access for the same user and role, so that is the one with no conditions.
+func (a *accountScrape) applicationAccess(application protocol.Ref, policies []inventory.AccessPolicy) error {
+	type grant struct{ user, group, role string }
+	granted := map[grant]protocol.Access{}
+	for _, policy := range policies {
+		all, err := a.policyAccess(application, policy)
+		if err != nil {
+			return err
+		}
+		for _, access := range all {
+			key := grant{access.User, access.Group, access.Role}
+			if other, ok := granted[key]; !ok || strings.HasSuffix(other.Source, conditional) && !strings.HasSuffix(access.Source, conditional) {
+				granted[key] = access
 			}
+		}
+	}
+	for _, access := range granted {
+		if err := a.emit(protocol.Record{Access: &access}); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
 // policyAccess is who a policy lets in. What it requires besides, and whom it
-// leaves out in a way other than by email, is only in the application's config.
-func (a *accountScrape) policyAccess(application protocol.Ref, policy inventory.AccessPolicy) error {
+// leaves out in a way other than by email, is only in the application's config:
+// the source says that there is more to it.
+func (a *accountScrape) policyAccess(application protocol.Ref, policy inventory.AccessPolicy) ([]protocol.Access, error) {
 	if policy.Decision != allow && policy.Decision != "bypass" && policy.Decision != "non_identity" {
-		return nil
+		return nil, nil
 	}
 	role, err := a.role("access-"+policy.Decision, "Access "+policy.Decision, "")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	excluded := map[string]bool{}
+	byOther := false
 	for _, rule := range policy.Exclude {
-		excluded[person(rule.Field("email", "email"))] = true
+		email := rule.Field("email", "email")
+		excluded[person(email)] = true
+		byOther = byOther || email == ""
 	}
+	var all []protocol.Access
 	for _, rule := range policy.Include {
 		access := protocol.Access{Config: application, Role: role, Source: sourcePolicy + ": " + policy.Name}
-		if email := rule.Field("email", "email"); email != "" {
+		email := rule.Field("email", "email")
+		if len(policy.Require) > 0 || byOther || email == "" && len(policy.Exclude) > 0 {
+			access.Source += conditional
+		}
+		if email != "" {
 			if excluded[person(email)] {
 				continue
 			}
@@ -230,13 +295,11 @@ func (a *accountScrape) policyAccess(application protocol.Ref, policy inventory.
 			access.Group, err = a.ruleGroup(rule)
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := a.emit(protocol.Record{Access: &access}); err != nil {
-			return err
-		}
+		all = append(all, access)
 	}
-	return nil
+	return all, nil
 }
 
 // ruleGroup is everybody that a rule matches, as a group.

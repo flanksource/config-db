@@ -46,6 +46,15 @@ var _ = Describe("scraper plugins", func() {
 		Expect(configtest.Check(ctx, configtest.Options{Binary: install(configtest.ModeGood)[0], Config: request.Config, Credentials: request.Credentials})).To(Succeed())
 	})
 
+	DescribeTable("is caught", func(ctx SpecContext, mode string, message any) {
+		err := configtest.Check(ctx, configtest.Options{Binary: install(mode)[0], Config: request.Config, Credentials: request.Credentials})
+		Expect(err).To(MatchError(message))
+	},
+		Entry("when it was cut short", configtest.ModeRateLimited, "the scrape was cut short by a rate limit, until 2100-01-01T00:00:00Z"),
+		Entry("when it fails on an unknown key for another reason", configtest.ModeLenient, HavePrefix("scrape: a config with an unknown key is refused, but not for that key: ")),
+		Entry("when it names a config that it did not send", configtest.ModeStray, `an analysis names Fake::Server "gone", which was not sent`),
+	)
+
 	It("is caught putting a credential in a record", func(ctx SpecContext) {
 		err := configtest.Check(ctx, configtest.Options{Binary: install(configtest.ModeEchoes)[0], Config: request.Config, Credentials: request.Credentials})
 		Expect(err).To(MatchError("record 0 has the credential token"))

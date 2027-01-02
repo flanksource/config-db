@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
@@ -127,6 +128,7 @@ func (Scraper) Scrape(ctx context.Context, request protocol.ScrapeRequest, emit 
 	if s.cursor, err = parseCursor(request.Cursor); err != nil {
 		return protocol.Result{}, err
 	}
+	s.next = maps.Clone(s.cursor) // an account whose audit log is not read stays where it was
 	err = s.run(ctx)
 	if errors.Is(err, errRateLimited) {
 		// What could not be read is not an error of its own then: it was not asked for.

@@ -95,9 +95,15 @@ func convertAccess(access protocol.Access) v1.ExternalConfigAccess {
 }
 
 func convertAnalysis(analysis protocol.Analysis) *v1.AnalysisResult {
-	return &v1.AnalysisResult{
-		ExternalAnalysisID: analysis.ID, ExternalID: analysis.Config.ID, ConfigType: analysis.Config.Type, Analyzer: analysis.Analyzer,
+	result := &v1.AnalysisResult{
+		ExternalAnalysisID: analysis.ID, Analyzer: analysis.Analyzer,
 		AnalysisType: models.AnalysisType(analysis.Type), Severity: models.Severity(analysis.Severity), Summary: analysis.Summary,
 		Messages: analysis.Messages, Status: analysis.Status, Analysis: analysis.Details, Source: analysis.Analyzer,
 	}
+	if analysis.Config.Scraper == "" {
+		result.ExternalID, result.ConfigType = analysis.Config.ID, analysis.Config.Type
+	} else {
+		result.ExternalConfigs = []v1.ExternalID{externalID(analysis.Config)}
+	}
+	return result
 }

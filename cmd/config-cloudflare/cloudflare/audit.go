@@ -23,7 +23,7 @@ func parseCursor(text string) (cursor, error) {
 	if text == "" {
 		return cursor{}, nil
 	}
-	var c cursor
+	c := cursor{}
 	if err := json.Unmarshal([]byte(text), &c); err != nil {
 		return nil, fmt.Errorf("the cursor is not one of this scraper: %w", err)
 	}
@@ -52,7 +52,6 @@ func (a *accountScrape) audit(ctx context.Context) error {
 	}
 	logs, err := a.api.AuditLogs(ctx, a.account.ID, from, a.now)
 	if err != nil {
-		a.reached(a.cursor[a.account.ID]) // it is where it was
 		return a.failed("audit log of "+a.account.Name, "Audit Logs Read", includeAudit, err)
 	}
 	for _, log := range logs {
@@ -60,24 +59,20 @@ func (a *accountScrape) audit(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		if change.ID == "" || change.CreatedAt.IsZero() {
+			a.scrape.mu.Lock()
+			a.problems = append(a.problems, protocol.ResourceError{Resource: fmt.Sprintf("audit entry %q of %s", change.ID, a.account.Name), Message: "it needs an ID and a time"})
+			a.scrape.mu.Unlock()
+			continue
+		}
 		if err := a.emit(protocol.Record{Change: &change}); err != nil {
 			return err
 		}
 	}
-	a.reached(a.now)
-	return nil
-}
-
-func (a *accountScrape) reached(until time.Time) {
-	if until.IsZero() {
-		return
-	}
 	a.scrape.mu.Lock()
 	defer a.scrape.mu.Unlock()
-	if a.next == nil {
-		a.next = cursor{}
-	}
-	a.next[a.account.ID] = until
+	a.next[a.account.ID] = a.now
+	return nil
 }
 
 func (a *accountScrape) change(log inventory.AuditLog) (protocol.Change, error) {
