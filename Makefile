@@ -207,6 +207,10 @@ build-ui: scrape-ui
 build-slim:
 	go build -o ./.bin/$(NAME) -ldflags '$(LDFLAGS)' -tags slim .
 
+.PHONY: plugins
+plugins: ## Build the scrapers that config-db runs as plugins
+	CGO_ENABLED=0 go build -o ./.bin/plugins/ ./cmd/config-cloudflare
+
 .PHONY: build-prod
 build-prod:
 	go build -v -o ./.bin/$(NAME) -ldflags '$(LDFLAGS)' -tags rustdiffgen .

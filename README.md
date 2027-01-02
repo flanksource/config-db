@@ -53,6 +53,36 @@ Use Clicky output flags for machine-readable or alternate output:
 ./.bin/config-db doctor fixtures/github-doctor.yaml --format markdown
 ```
 
+### External scrapers
+
+An `external` scraper runs an executable named `config-<scraper>` from `CONFIG_PLUGINS_DIR` or `$PATH`. The Docker image has `config-cloudflare`; to build it locally:
+
+```bash
+make plugins
+CONFIG_PLUGINS_DIR=.bin/plugins ./.bin/config-db run fixtures/cloudflare.yaml
+```
+
+A credential in its `config`, such as `token`, is an EnvVar or a string. `connection://cloudflare/prod` is answered by a `connection-cloudflare` plugin from `CONNECTION_PLUGINS_DIR` or `$PATH` when one is installed, and `connection://<namespace>/<name>` by a stored connection. config-db resolves it and gives the plugin only the value.
+
+To write another scraper, implement `Scraper` of `live/protocol` and check it with `live/configtest`.
+
+#### Cloudflare
+
+Create an API token with the read permissions for what you `include`, which is everything by default:
+
+| `include` | Scrapes | Permissions |
+|---|---|---|
+| always | Accounts | Account Settings Read, Zone Read |
+| `zones` | Zones, DNS records | Zone Settings Read, DNS Read |
+| `platform` | Workers, Pages, R2, KV, D1, Queues | Workers Scripts Read, Workers Routes Read, Pages Read, Workers R2 Storage Read, Workers KV Storage Read, D1 Read, Queues Read |
+| `access` | Access applications, tunnels, and who has access: members, API tokens, Access policies | Access: Apps and Policies Read, Access: Organizations, Identity Providers, and Groups Read, Cloudflare Tunnel Read, Account API Tokens Read |
+| `audit` | Changes, from the audit log | Audit Logs Read |
+| `waf` | Rulesets of zones | Zone WAF Read |
+
+What the token cannot read is an error that names the permission, and the rest is still scraped. Nothing is deleted after such a scrape. Cloudflare allows 1,200 requests in 5 minutes, so the scraper spreads its requests: each zone takes at least six, and a few hundred zones take several minutes.
+
+The values of Worker and Pages variables are not stored. R2 buckets in a jurisdiction, such as the EU, are not scraped.
+
 ## Principles
 
 * **JSON Based** - Configuration is stored in JSON, with changes recorded as JSON patches that enables highly structured search.
