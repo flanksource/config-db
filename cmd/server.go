@@ -27,6 +27,7 @@ import (
 
 	v1 "github.com/flanksource/config-db/api/v1"
 	"github.com/flanksource/config-db/db"
+	"github.com/flanksource/config-db/graph"
 	"github.com/flanksource/config-db/jobs"
 	"github.com/flanksource/config-db/scrapers"
 	"github.com/flanksource/config-db/utils"
@@ -218,6 +219,7 @@ func serve(ctx dutyContext.Context) {
 	}
 
 	e.POST("/run/:id", scrapers.RunNowHandler)
+	graph.RegisterRoutes(ctx, e)
 
 	e.Use(echoprometheus.NewMiddlewareWithConfig(echoprometheus.MiddlewareConfig{
 		Registerer:                prom.DefaultRegisterer,
