@@ -332,6 +332,12 @@
         "digest": {
           "type": "boolean"
         },
+        "ntlm": {
+          "type": "boolean"
+        },
+        "ntlmv2": {
+          "type": "boolean"
+        },
         "url": {
           "type": "string"
         },

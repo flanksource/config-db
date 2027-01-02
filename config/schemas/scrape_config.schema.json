@@ -2387,6 +2387,12 @@
         "digest": {
           "type": "boolean"
         },
+        "ntlm": {
+          "type": "boolean"
+        },
+        "ntlmv2": {
+          "type": "boolean"
+        },
         "url": {
           "type": "string"
         },
@@ -3336,6 +3342,12 @@
           "$ref": "#/$defs/EnvVar"
         },
         "digest": {
+          "type": "boolean"
+        },
+        "ntlm": {
+          "type": "boolean"
+        },
+        "ntlmv2": {
           "type": "boolean"
         },
         "urls": {
