@@ -90,3 +90,20 @@ var _ = Describe("GitHub repository metadata", func() {
 		Expect(config).To(Equal(repo))
 	})
 })
+
+var _ = Describe("GitHub repository parent", func() {
+	repository := func(ownerType string) v1.ScrapeResult {
+		repo := &gogithub.Repository{Owner: &gogithub.User{Login: gogithub.Ptr("acme"), Type: gogithub.Ptr(ownerType)}}
+		return buildRepositoryResult(repo, v1.GitHubRepository{Owner: "acme", Repo: "telemetry"}, v1.BaseScraper{}, nil, nil)
+	}
+
+	It("is the organization that owns it", func() {
+		Expect(repository("Organization").Parents).To(Equal([]v1.ConfigExternalKey{{
+			Type: ConfigTypeOrganization, ExternalID: "github/acme", ScraperID: "all",
+		}}))
+	})
+
+	It("is nothing for a repository of a person, who isn't scraped", func() {
+		Expect(repository("User").Parents).To(BeEmpty())
+	})
+})
